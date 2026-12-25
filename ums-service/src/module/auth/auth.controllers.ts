@@ -1,130 +1,127 @@
 import { Request, Response } from "express";
-import jwt, { JwtPayload } from "jsonwebtoken";
 
-import {
-  ACCESS_TOKEN_SECRET,
-  REFRESH_TOKEN_SECRET,
-} from "../../config/env.configuration";
-import {
-  ApiError,
-  ApiResponse,
-  asyncHandler,
-  TUserDocument,
-  userModel,
-} from "@sakiriti/drive-common";
+import { ApiError } from "../../utils/apiError";
+import userModel from "../../database/model/user.model";
+import { ApiResponse } from "../../utils/apiResponse";
+import { TUserDocument } from "../../types/user";
+import { StatusCodes } from "http-status-codes";
+import sessionModel from "../../database/model/session.model";
+import AuthService from "./auth.service";
+import { SESSION_AGE } from "../../constants";
 
+// Express 5 forwards rejected promises from async handlers to the error
+// handler, so controllers just throw.
 class AuthControllers {
-  signup = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  static async signup(req: Request, res: Response): Promise<void> {
     const { email, password } = req.body;
 
-    if (!email || !password) {
-      throw new ApiError(400, "Email and password are mandatory");
-    }
-
-    const doesEmailExist = await userModel.exists({
-      email,
-    });
-
-    if (doesEmailExist) {
-      throw new ApiError(409, "User with this email already exists");
-    }
-
-    const createdUser = await userModel.create({
+    await userModel.create({
       email,
       password,
     });
 
     res
-      .status(201)
-      .json(new ApiResponse(201, createdUser, "User registered successfully"));
-  });
+      .status(StatusCodes.CREATED)
+      .json(
+        new ApiResponse(StatusCodes.CREATED, {}, "User registered successfully")
+      );
+  }
 
-  login = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  static async login(req: Request, res: Response): Promise<void> {
     const { email, password } = req.body;
-
-    if (!email || !password) {
-      throw new ApiError(400, "Email and password are required");
-    }
 
     const existingUser: TUserDocument | null = await userModel.findOne({
       email,
     });
-    if (!existingUser?._id) {
-      throw new ApiError(401, "No user exists with this email");
+    const doesPasswordMatch = await existingUser?.comparePassword(password);
+    if (!existingUser?._id || !doesPasswordMatch) {
+      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid Credentials");
     }
 
-    const doesPasswordMatch = await existingUser.comparePassword(password);
+    const ipAddress = req.ip;
+    const userAgent = req.headers["user-agent"];
 
-    if (!doesPasswordMatch) {
-      throw new ApiError(401, "Invalid Password");
-    }
+    const refreshToken = AuthService.generateRefreshToken();
+    const refreshTokenHash = AuthService.hashRefreshToken(refreshToken);
 
-    if (!REFRESH_TOKEN_SECRET || !ACCESS_TOKEN_SECRET) {
-      throw new ApiError(500, "Something went wrong");
-    }
+    const session = await sessionModel.create({
+      user_id: existingUser._id,
+      refresh_token_hash: refreshTokenHash,
+      ip_address: ipAddress,
+      user_agent: userAgent,
+      issued_at: new Date(),
+      expires_at: new Date(Date.now() + SESSION_AGE),
+    });
 
-    const refreshToken =
-      existingUser.generateRefreshToken(REFRESH_TOKEN_SECRET);
-    const accessToken = existingUser.generateAccessToken(ACCESS_TOKEN_SECRET);
-
-    existingUser.refresh_token = refreshToken;
-    await existingUser.save();
+    const accessToken = session.generateAccessToken();
 
     res
-      .status(200)
+      .status(StatusCodes.OK)
       .json(
         new ApiResponse(
-          200,
+          StatusCodes.OK,
           { access_token: accessToken, refresh_token: refreshToken },
           "Login successful"
         )
       );
-  });
+  }
 
-  refreshSession = asyncHandler(
-    async (req: Request, res: Response): Promise<void> => {
-      const { refresh_token } = req.body;
-      if (!refresh_token) {
-        throw new ApiError(400, "Refresh token is required");
-      }
-      if (!REFRESH_TOKEN_SECRET || !ACCESS_TOKEN_SECRET) {
-        throw new ApiError(500, "Soemthing went wrong");
-      }
+  static async refreshSession(req: Request, res: Response): Promise<void> {
+    const { refresh_token } = req.body;
 
-      const decodedUser = jwt.verify(
-        refresh_token,
-        REFRESH_TOKEN_SECRET
-      ) as JwtPayload;
+    const current = new Date();
 
-      if (!decodedUser?._id) {
-        throw new ApiError(401, "Session expired");
-      }
+    const hashedRefreshToken = AuthService.hashRefreshToken(refresh_token);
 
-      const userId = decodedUser._id;
-      const user = await userModel.findById(userId);
-      const isRefreshTokenValid = user?.validateRefreshToken(refresh_token);
+    const newRefreshToken = AuthService.generateRefreshToken();
+    const hashedNewRefreshToken = AuthService.hashRefreshToken(newRefreshToken);
 
-      if (!isRefreshTokenValid) {
-        throw new ApiError(401, "Refresh token doesnt match");
-      }
-      const accessToken = user?.generateAccessToken(ACCESS_TOKEN_SECRET);
-
-      res.status(200).json(new ApiResponse(200, { access_token: accessToken }));
-    }
-  );
-
-  logout = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    await userModel.findByIdAndUpdate(
-      req.user?._id,
+    const session = await sessionModel.findOneAndUpdate(
       {
-        $set: {
-          refresh_token: null,
-        },
+        refresh_token_hash: hashedRefreshToken,
+        revoked_at: null,
+        expires_at: { $gt: new Date() },
       },
-      { new: true }
+      { last_used_at: current, refresh_token_hash: hashedNewRefreshToken }
     );
-    res.status(200).json(new ApiResponse(200, {}, "Logged out successfully"));
-  });
+
+    if (!session) {
+      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid refresh token");
+    }
+    const accessToken = session.generateAccessToken();
+
+    res.status(StatusCodes.OK).json(
+      new ApiResponse(StatusCodes.OK, {
+        access_token: accessToken,
+        refresh_token: newRefreshToken,
+      })
+    );
+  }
+
+  static async logout(req: Request, res: Response): Promise<void> {
+    if (!req.auth) {
+      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+    }
+    const { sub, sid } = req.auth;
+
+    const session = await sessionModel.findOne({
+      _id: sid,
+      user_id: sub,
+      revoked_at: null,
+      expires_at: { $gt: new Date() },
+    });
+
+    if (!session) {
+      throw new ApiError(StatusCodes.UNAUTHORIZED, "Session not found");
+    }
+
+    session.revoked_at = new Date();
+    await session.save();
+
+    res
+      .status(StatusCodes.OK)
+      .json(new ApiResponse(StatusCodes.OK, {}, "Logged out successfully"));
+  }
 }
 
-export default new AuthControllers();
+export default AuthControllers;

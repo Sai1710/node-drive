@@ -1,32 +1,65 @@
 import { NextFunction, Request, Response } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
 
-import { ACCESS_TOKEN_SECRET } from "../../config/env.configuration";
 import { ApiError } from "../../utils/apiError";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { TUserDocument } from "../../types/user";
+import { StatusCodes } from "http-status-codes";
+import sessionModel from "../../database/model/session.model";
+import { JWT_PUBLIC_KEY } from "../../config/env.configuration";
+import { ZodObject } from "zod";
 
-class AuthMiddleware {
-  validateToken = asyncHandler(
-    async (req: Request, res: Response, next: NextFunction) => {
-      const accessToken = req.headers["authorization"]?.replace("Bearer ", "");
-      if (!accessToken) {
-        throw new ApiError(401, "Invalid access token");
-      }
-
-      if (!ACCESS_TOKEN_SECRET) {
-        throw new ApiError(500, "Something went wrong.");
-      }
-
-      const decodedUser = jwt.verify(
-        accessToken,
-        ACCESS_TOKEN_SECRET
-      ) as JwtPayload;
-
-      req.user = decodedUser as TUserDocument;
-      next();
+export const validateToken = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  let decodedToken;
+  try {
+    const accessToken = req.headers["authorization"]?.replace("Bearer ", "");
+    if (!accessToken) {
+      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
     }
-  );
-}
 
-export default new AuthMiddleware();
+    decodedToken = jwt.verify(accessToken, JWT_PUBLIC_KEY, {
+      algorithms: ["RS256"],
+      issuer: "ums-service",
+      audience: "drive-api",
+    }) as JwtPayload;
+  } catch (error) {
+    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+  }
+
+  if (!decodedToken.sid) {
+    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+  }
+
+  const { sid } = decodedToken;
+
+  const session = await sessionModel.findOne({
+    _id: sid,
+    revoked_at: null,
+    expires_at: { $gt: new Date() },
+  });
+
+  if (!session) {
+    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+  }
+
+  req.auth = {
+    sub: session.user_id.toString(),
+    sid,
+  };
+  next();
+};
+
+export const validateRequestBody =
+  (schema: ZodObject) => (req: Request, res: Response, next: NextFunction) => {
+    const resp = schema.safeParse(req.body);
+    if (!resp.success) {
+      throw new ApiError(
+        StatusCodes.BAD_REQUEST,
+        "Invalid Data",
+        resp.error.issues
+      );
+    }
+    next();
+  };

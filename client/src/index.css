@@ -1,19 +1,21 @@
 :root {
-  --primary: #1a73e8;
-  --primary-hover: #1765cc;
-  --primary-soft: #e8f0fe;
-  --danger: #d93025;
-  --text: #202124;
-  --muted: #5f6368;
-  --bg: #f8fafd;
+  --primary: #b84a2e;
+  --primary-hover: #a23f25;
+  --primary-soft: #f6e7e1;
+  --danger: #b3261e;
+  --text: #1f1e1b;
+  --muted: #5c5a52;
+  --bg: #faf9f5;
   --surface: #ffffff;
-  --hover: #f1f3f4;
-  --border: #dadce0;
+  --hover: #f1efe8;
+  --border: #e3dfd2;
+  --input-border: #8a867a;
   --star: #f9ab00;
   --radius: 12px;
-  --shadow: 0 1px 3px rgba(60, 64, 67, 0.15), 0 4px 8px rgba(60, 64, 67, 0.1);
+  --shadow: 0 1px 3px rgba(60, 50, 30, 0.14), 0 4px 8px rgba(60, 50, 30, 0.08);
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
 
-  font-family: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: var(--bg);
   color-scheme: light;
@@ -21,16 +23,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #8ab4f8;
-    --primary-hover: #aecbfa;
-    --primary-soft: #1f3354;
-    --danger: #f28b82;
-    --text: #e8eaed;
-    --muted: #9aa0a6;
-    --bg: #1b1c1e;
-    --surface: #26272a;
-    --hover: #33353a;
-    --border: #3c4043;
+    --primary: #e8896d;
+    --primary-hover: #f0a48b;
+    --primary-soft: #3a2620;
+    --danger: #f2998f;
+    --text: #efece4;
+    --muted: #a8a399;
+    --bg: #1c1b19;
+    --surface: #262522;
+    --hover: #33312d;
+    --border: #44413b;
+    --input-border: #8a867a;
     color-scheme: dark;
   }
 }
@@ -64,9 +67,9 @@ input {
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  padding: 12px 14px;
   outline: none;
 }
 
@@ -153,34 +156,93 @@ input:focus {
 /* Auth */
 .auth-shell {
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 72px;
+  padding: 32px 24px;
 }
 
-.auth-card {
-  width: 100%;
-  max-width: 420px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  padding: 40px 32px;
+.auth-hero {
+  flex: 0 1 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .auth-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 22px;
-  margin-bottom: 24px;
+  gap: 10px;
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.auth-brand span {
+  color: var(--text);
+}
+
+.auth-hero h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 52px;
+  line-height: 1.08;
+  letter-spacing: -0.5px;
+}
+
+.auth-hero p {
+  margin: 0;
+  max-width: 360px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.auth-card {
+  flex: 0 0 380px;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 36px 32px;
 }
 
 .auth-card h1 {
+  font-family: var(--font-display);
   font-size: 26px;
 }
 
 .auth-card > .muted {
   margin: 6px 0 24px;
+}
+
+@media (max-width: 860px) {
+  .auth-shell {
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+  }
+
+  .auth-hero {
+    flex: none;
+    align-items: center;
+    text-align: center;
+  }
+
+  .auth-hero h2 {
+    font-size: 34px;
+  }
+
+  .auth-hero p {
+    display: none;
+  }
+
+  .auth-card {
+    flex: none;
+    width: 100%;
+    max-width: 380px;
+  }
 }
 
 .auth-form,
@@ -197,6 +259,30 @@ input:focus {
   gap: 6px;
   font-size: 14px;
   font-weight: 500;
+}
+
+.auth-form .btn {
+  margin-top: 4px;
+  padding: 13px 18px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.browser-header h1,
+.settings h1,
+.preview-header h1,
+.empty-state h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.form-notice {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--text);
+  font-size: 14px;
 }
 
 .form-error {

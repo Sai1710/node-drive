@@ -1,5 +1,5 @@
 import { AUTH_API_URL } from "../config";
-import { getSession, isExpired, setSession } from "../auth/session";
+import { getSession, isExpired, setSession, syncFromStorage } from "../auth/session";
 
 /** Shape every backend success response uses (ApiResponse in drive-common). */
 interface ApiEnvelope<T> {
@@ -46,6 +46,14 @@ const decodeEntities = (s: string) =>
     .replace(/&amp;/g, "&");
 
 function errorMessage(body: unknown, res: Response): string {
+  // Validation failures carry a generic message ("Invalid Data"); the useful
+  // text is in errors[0].message.
+  if (body && typeof body === "object" && "errors" in body && Array.isArray(body.errors)) {
+    const first: unknown = body.errors[0];
+    if (first && typeof first === "object" && "message" in first && typeof first.message === "string") {
+      return first.message;
+    }
+  }
   if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
     return body.message;
   }
@@ -64,22 +72,42 @@ function errorMessage(body: unknown, res: Response): string {
 // One refresh at a time, shared by every request that needs it.
 let refreshing: Promise<string | null> | null = null;
 
+// Refresh tokens are single-use, so two tabs refreshing at once would make one
+// of them fail and wipe the shared session. A Web Lock makes tabs take turns.
+const withRefreshLock = <T>(fn: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request("drive-refresh", fn) : fn();
+
 function refreshAccessToken(): Promise<string | null> {
-  const session = getSession();
-  if (!session?.refreshToken) return Promise.resolve(null);
+  const used = getSession()?.refreshToken;
+  if (!used) return Promise.resolve(null);
   refreshing ??= (async () => {
     try {
-      const res = await fetch(`${AUTH_API_URL}/auth/refresh-session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: session.refreshToken }),
+      return await withRefreshLock(async () => {
+        // Another tab may have refreshed (or signed out) while we waited.
+        const latest = syncFromStorage();
+        if (!latest?.refreshToken) return null;
+        if (latest.refreshToken !== used) return latest.accessToken;
+
+        const res = await fetch(`${AUTH_API_URL}/auth/refresh-session`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: used }),
+        });
+        if (res.ok) {
+          const body = (await parseBody(res)) as ApiEnvelope<{ access_token?: string; refresh_token?: string }> | null;
+          const accessToken = body?.data?.access_token;
+          const refreshToken = body?.data?.refresh_token;
+          if (accessToken && refreshToken) {
+            // The server rotates refresh tokens: the old one is dead from here on.
+            setSession({ accessToken, refreshToken, email: latest.email });
+            return accessToken;
+          }
+        }
+        // Without Web Locks we can still lose a race; the winner has saved
+        // its tokens by now, so adopt them instead of signing out.
+        const winner = syncFromStorage();
+        return winner?.refreshToken && winner.refreshToken !== used ? winner.accessToken : null;
       });
-      if (!res.ok) return null;
-      const body = (await parseBody(res)) as ApiEnvelope<{ access_token?: string }> | null;
-      const accessToken = body?.data?.access_token;
-      if (!accessToken) return null;
-      setSession({ accessToken, refreshToken: session.refreshToken });
-      return accessToken;
     } catch {
       return null;
     } finally {

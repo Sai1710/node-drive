@@ -6,7 +6,8 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: Location } | null)?.from?.pathname ?? "/drive";
+  const state = location.state as { from?: Location; notice?: string } | null;
+  const from = state?.from?.pathname ?? "/drive";
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -14,6 +15,11 @@ export default function LoginPage() {
     <>
       <h1>Sign in</h1>
       <p className="muted">Continue to your Drive</p>
+      {state?.notice && (
+        <p className="form-notice" role="status">
+          {state.notice}
+        </p>
+      )}
       <form
         className="auth-form"
         onSubmit={async (e) => {

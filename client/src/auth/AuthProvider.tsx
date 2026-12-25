@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { authApi } from "../api/auth";
-import { AuthContext, type AuthContextValue, type AuthUser } from "./AuthContext";
+import { AccountCreatedError, AuthContext, type AuthContextValue, type AuthUser } from "./AuthContext";
 import { decodeToken, getSession, setSession, subscribe, type Session } from "./session";
 
 const userFrom = (session: Session | null): AuthUser | null => {
   const payload = session && decodeToken(session.accessToken);
-  return payload ? { id: payload._id, email: payload.email ?? "" } : null;
+  return payload && session ? { id: payload.sub, email: session.email } : null;
 };
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
@@ -15,13 +15,17 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const tokens = await authApi.login(email, password);
-    setSession({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
+    setSession({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token, email });
   }, []);
 
   const signup = useCallback(
-    async (email: string, password: string) => {
-      await authApi.signup(email, password);
-      await login(email, password);
+    async (email: string, password: string, confirmPassword: string) => {
+      await authApi.signup(email, password, confirmPassword);
+      try {
+        await login(email, password);
+      } catch {
+        throw new AccountCreatedError();
+      }
     },
     [login],
   );

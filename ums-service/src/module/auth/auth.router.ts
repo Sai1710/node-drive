@@ -5,8 +5,9 @@ import {
   REFRESH_SESSION_ROUTE,
   SIGNUP_ROUTE,
 } from "./auth.endpoints";
-import authControllers from "./auth.controllers";
-import authMiddleware from "./auth.middleware";
+import { validateRequestBody, validateToken } from "./auth.middleware";
+import AuthControllers from "./auth.controllers";
+import { loginSchema, refreshSessionSchema, signupSchema } from "./auth.schema";
 
 class AuthRouter {
   router: Router;
@@ -17,14 +18,22 @@ class AuthRouter {
   }
 
   private setupRoutes() {
-    this.router.post(SIGNUP_ROUTE, authControllers.signup);
-    this.router.post(LOGIN_ROUTE, authControllers.login);
-    this.router.post(REFRESH_SESSION_ROUTE, authControllers.refreshSession);
     this.router.post(
-      LOGOUT_ROUTE,
-      authMiddleware.validateToken,
-      authControllers.logout
+      SIGNUP_ROUTE,
+      validateRequestBody(signupSchema),
+      AuthControllers.signup
     );
+    this.router.post(
+      LOGIN_ROUTE,
+      validateRequestBody(loginSchema),
+      AuthControllers.login
+    );
+    this.router.post(
+      REFRESH_SESSION_ROUTE,
+      validateRequestBody(refreshSessionSchema),
+      AuthControllers.refreshSession
+    );
+    this.router.post(LOGOUT_ROUTE, [validateToken], AuthControllers.logout);
   }
 }
 

@@ -1,6 +1,17 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { HttpError } from "../api/http";
+import { AccountCreatedError } from "../auth/AuthContext";
 import { useAuth } from "../auth/useAuth";
+
+// Mirrors the ums-service rules so users see the problem before a round trip.
+function passwordProblem(p: string): string | null {
+  if (p.length < 8 || p.length > 72) return "Password must be 8-72 characters.";
+  if (!/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/\d/.test(p) || !/[^A-Za-z0-9]/.test(p)) {
+    return "Password needs a lowercase letter, an uppercase letter, a number and a special character.";
+  }
+  return null;
+}
 
 export default function SignupPage() {
   const { signup } = useAuth();
@@ -18,18 +29,34 @@ export default function SignupPage() {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const password = String(data.get("password"));
-          if (password !== data.get("confirm")) {
+          const confirm = String(data.get("confirm"));
+          if (password !== confirm) {
             setError("Passwords do not match.");
+            return;
+          }
+          const weak = passwordProblem(password);
+          if (weak) {
+            setError(weak);
             return;
           }
           setError("");
           setSubmitting(true);
           try {
             // Registers, then signs in with the same credentials.
-            await signup(String(data.get("email")).trim(), password);
+            await signup(String(data.get("email")).trim(), password, confirm);
             navigate("/drive", { replace: true });
           } catch (err) {
-            setError(err instanceof Error ? err.message : "Sign up failed.");
+            if (err instanceof AccountCreatedError) {
+              navigate("/login", { replace: true, state: { notice: "Account created. Please sign in." } });
+              return;
+            }
+            setError(
+              err instanceof HttpError && err.status === 409
+                ? "An account with this email already exists. Try signing in instead."
+                : err instanceof Error
+                  ? err.message
+                  : "Sign up failed.",
+            );
             setSubmitting(false);
           }
         }}
