@@ -7,7 +7,7 @@ import {
   RENAME_FILE_ROUTE,
   ROOT,
   UPLOAD_INITIALIZE_ROUTE,
-} from "./file.constants";
+} from "./file.endpoints";
 import fileController from "./file.controller";
 import FileMiddleware from "./file.middleware";
 

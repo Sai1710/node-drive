@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { FILE_ROUTE } from "./file/file.constants";
+import { FILE_ROUTE } from "./file/file.endpoints";
 import fileRouter from "./file/file.router";
 
 class IndexRouter {

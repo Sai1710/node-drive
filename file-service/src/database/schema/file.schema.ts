@@ -1,16 +1,12 @@
 import mongoose from "mongoose";
-
-import { TFile, TFileModel } from "../../types/file.types";
+import { FILE_MODEL_NAME, USER_MODEL_NAME } from "../../constants";
+import { TFile, TFileModel } from "../../types/file";
 import {
   FILE_TYPE,
   FILE_TYPES,
   UPLOAD_STATUS,
   UPLOAD_STATUSES,
-} from "../../constants/file.constants";
-import {
-  FILE_MODEL_NAME,
-  USER_MODEL_NAME,
-} from "../../constants/model.constants";
+} from "../../constants/file";
 
 const fileSchema = new mongoose.Schema<TFile, TFileModel>(
   {
@@ -53,7 +49,6 @@ const fileSchema = new mongoose.Schema<TFile, TFileModel>(
       type: String,
       default: null,
     },
-    // S3 multipart upload id, set while an upload is in progress.
     upload_id: {
       type: String,
       default: null,
@@ -73,7 +68,6 @@ const fileSchema = new mongoose.Schema<TFile, TFileModel>(
   }
 );
 
-// Listing a folder's contents is the hot query: user + parent folder.
 fileSchema.index({ user_id: 1, parent_id: 1, is_trashed: 1 });
 
 export default fileSchema;

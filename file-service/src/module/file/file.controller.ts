@@ -7,17 +7,13 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import awsClient from "../../config/aws.configuration";
 import { AWS_BUCKET } from "../../config/env.configuration";
-import {
-  ApiError,
-  ApiResponse,
-  asyncHandler,
-  fileModel,
-  TFile,
-  TFileDocument,
-  userModel,
-} from "@sakiriti/drive-common";
-import mongoose, { QueryFilter } from "mongoose";
+import { QueryFilter } from "mongoose";
 import FileService from "./file.service";
+import { ApiError } from "../../utils/apiError";
+import fileModel from "../../database/model/file.model";
+import { ApiResponse } from "../../utils/apiResponse";
+import { TFile } from "../../types/file";
+import userModel from "../../database/model/user.model";
 
 class FileController {
   s3Client: S3Client;
@@ -26,8 +22,8 @@ class FileController {
     this.s3Client = awsClient.s3Client;
   }
 
-  initializeUpload = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  initializeUpload = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
     const { file_name, mime_type, size, parent_id } = req.body;
 
     if (!file_name || !size || !mime_type) {
@@ -80,9 +76,9 @@ class FileController {
     res
       .status(200)
       .json(new ApiResponse(200, fileResponse, "Initialized upload"));
-  });
+  };
 
-  completeUpload = asyncHandler(async (req: Request, res: Response) => {
+  completeUpload = async (req: Request, res: Response) => {
     const { file_id } = req.params;
     const { parts } = req.body;
 
@@ -126,10 +122,10 @@ class FileController {
     );
 
     res.status(200).json(new ApiResponse(200, updated, "Upload complete"));
-  });
+  };
 
-  getAllFiles = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  getAllFiles = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
 
     const { folder_id } = req.query;
 
@@ -144,10 +140,10 @@ class FileController {
     const userFiles = await fileModel.find(queryFilter).sort({ createdAt: -1 });
 
     res.status(200).json(new ApiResponse(200, { files: userFiles }));
-  });
+  };
 
-  createFolder = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  createFolder = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
     const { folder_name, parent_id } = req.body;
 
     if (!userId) {
@@ -188,10 +184,10 @@ class FileController {
     });
 
     res.status(201).json(new ApiResponse(201, {}, "Folder created"));
-  });
+  };
 
-  getFilePreview = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  getFilePreview = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
     const fileId = req.params.id;
 
     const dbFile = await fileModel.findOne({
@@ -211,10 +207,10 @@ class FileController {
 
     const url = await getSignedUrl(this.s3Client, getCommand);
     res.status(200).json(new ApiResponse(200, { presigned_url: url }));
-  });
+  };
 
-  getFileData = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  getFileData = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
     const fileId = req.params.id;
 
     const dbFile = await fileModel.findOne({
@@ -227,10 +223,10 @@ class FileController {
     }
 
     res.status(200).json(new ApiResponse(200, dbFile, "File data fetched"));
-  });
+  };
 
-  renameFile = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  renameFile = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
     const fileId = req.params.id;
     const { file_name } = req.body;
 
@@ -247,10 +243,10 @@ class FileController {
     await dbFile.save();
 
     res.status(200).json(new ApiResponse(200, {}, "Filename updated"));
-  });
+  };
 
-  deleteFile = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user?._id;
+  deleteFile = async (req: Request, res: Response) => {
+    const userId = req.auth?._id;
     const fileId = req.params.id;
 
     const dbFile = await fileModel.findOne({
@@ -266,7 +262,7 @@ class FileController {
     await dbFile.save();
 
     res.status(200).json(new ApiResponse(200, {}, "File deleted successfully"));
-  });
+  };
 }
 
 export default new FileController();

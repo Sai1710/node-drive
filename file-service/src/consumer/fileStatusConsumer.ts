@@ -1,7 +1,7 @@
 import { Message, SQSClient } from "@aws-sdk/client-sqs";
 import awsConfiguration from "../config/aws.configuration";
 import { Consumer } from "sqs-consumer";
-import { fileModel } from "@sakiriti/drive-common";
+import fileModel from "../database/model/file.model";
 
 const handleMessage = async (m: Message) => {
   if (m.Body) {

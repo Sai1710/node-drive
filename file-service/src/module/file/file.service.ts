@@ -3,10 +3,10 @@ import {
   PutObjectCommand,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
-import { TFileDocument } from "@sakiriti/drive-common";
 import { AWS_BUCKET } from "../../config/env.configuration";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import awsConfiguration from "../../config/aws.configuration";
+import { TFileDocument } from "../../types/file";
 
 class FileService {
   s3Client = awsConfiguration.s3Client;

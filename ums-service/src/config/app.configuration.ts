@@ -20,9 +20,10 @@ class App {
 
     this.app.use(indexRouter);
 
-    // Anything no route handled: reply with JSON instead of Express's HTML page.
     this.app.use((req, _res, next) => {
-      next(new ApiError(StatusCodes.NOT_FOUND, `Cannot ${req.method} ${req.path}`));
+      next(
+        new ApiError(StatusCodes.NOT_FOUND, `Cannot ${req.method} ${req.path}`)
+      );
     });
 
     this.app.use(errorHandler);

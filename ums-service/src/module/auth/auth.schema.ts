@@ -1,23 +1,32 @@
 import { z } from "zod";
+import {
+  INVALID_EMAIL,
+  PASSWORD_LOWERCASE,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MISMATCH,
+  PASSWORD_NUMBER,
+  PASSWORD_REQUIRED,
+  PASSWORD_SPECIAL_CHARACTER,
+  PASSWORD_UPPERCASE,
+  REFRESH_TOKEN_REQUIRED,
+} from "../../constants/response";
 
-const email = z.email("Enter a valid email address");
+const email = z.email(INVALID_EMAIL);
 const password = z
-  .string("Password is required")
-  .min(8, "Password should be atleast 8 letters")
-  .max(72, "Password should not exceed 72 letters")
-  .regex(/[a-z]/, "Password must contain at least one lowercase letter")
-  .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
-  .regex(/[0-9]/, "Password must contain at least one number")
-  .regex(
-    /[^a-zA-Z0-9]/,
-    "Password must contain at least one special character"
-  );
+  .string(PASSWORD_REQUIRED)
+  .min(8, PASSWORD_MIN_LENGTH)
+  .max(72, PASSWORD_MAX_LENGTH)
+  .regex(/[a-z]/, PASSWORD_LOWERCASE)
+  .regex(/[A-Z]/, PASSWORD_UPPERCASE)
+  .regex(/[0-9]/, PASSWORD_NUMBER)
+  .regex(/[^a-zA-Z0-9]/, PASSWORD_SPECIAL_CHARACTER);
 
 const loginPassword = z
-  .string("Password is required")
-  .min(1, "Password is required")
-  .max(72, "Password should not exceed 72 letters");
-const refreshToken = z.string("Refresh token is required");
+  .string(PASSWORD_REQUIRED)
+  .min(1, PASSWORD_REQUIRED)
+  .max(72, PASSWORD_MAX_LENGTH);
+const refreshToken = z.string(REFRESH_TOKEN_REQUIRED);
 
 export const signupSchema = z
   .object({
@@ -26,7 +35,7 @@ export const signupSchema = z
     confirm_password: z.string(),
   })
   .refine((data) => data.password === data.confirm_password, {
-    message: "Passwords don't match",
+    message: PASSWORD_MISMATCH,
     path: ["confirm_password"],
   });
 

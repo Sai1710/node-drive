@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
 import indexRouter from "../module/index.router";
-import { errorHandler } from "@sakiriti/drive-common";
+import { ApiError } from "../utils/apiError";
+import { StatusCodes } from "http-status-codes";
+import { errorHandler } from "../utils/errorHandler";
 
 class App {
   app: express.Express;
@@ -17,6 +19,12 @@ class App {
     this.app.use(cors());
 
     this.app.use(indexRouter);
+
+    this.app.use((req, _res, next) => {
+      next(
+        new ApiError(StatusCodes.NOT_FOUND, `Cannot ${req.method} ${req.path}`)
+      );
+    });
     this.app.use(errorHandler);
   }
 }

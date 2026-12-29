@@ -41,14 +41,14 @@ const toDriveFile = (f: ServerFile): DriveFile => ({
 
 /**
  * Files and folders in one folder that are not in the trash, newest first.
- * `null` is the top level of My Drive (GET /file/folder), otherwise GET /file/folder/:folder_id.
+ * `null` is the top level of My Drive (GET /file), otherwise GET /file?folder_id=:id.
  */
 export async function listFiles(
   folderId: string | null = null
 ): Promise<DriveFile[]> {
-  const path = folderId ? `/${encodeURIComponent(folderId)}` : "";
+  const query = folderId ? `?folder_id=${encodeURIComponent(folderId)}` : "";
   const data = await request<{ files: ServerFile[] }>(
-    `${FILE_API_URL}/file/folder${path}`,
+    `${FILE_API_URL}/file${query}`,
     { auth: true }
   );
   return (data?.files ?? []).map(toDriveFile);

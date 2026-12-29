@@ -8,6 +8,15 @@ import { StatusCodes } from "http-status-codes";
 import sessionModel from "../../database/model/session.model";
 import AuthService from "./auth.service";
 import { SESSION_AGE } from "../../constants";
+import {
+  INVALID_ACCESS_TOKEN,
+  INVALID_CREDENTIALS,
+  INVALID_REFRESH_TOKEN,
+  SESSION_NOT_FOUND,
+  USER_LOGGED_OUT,
+  USER_LOGIN,
+  USER_REGISTERED,
+} from "../../constants/response";
 
 // Express 5 forwards rejected promises from async handlers to the error
 // handler, so controllers just throw.
@@ -22,9 +31,7 @@ class AuthControllers {
 
     res
       .status(StatusCodes.CREATED)
-      .json(
-        new ApiResponse(StatusCodes.CREATED, {}, "User registered successfully")
-      );
+      .json(new ApiResponse(StatusCodes.CREATED, {}, USER_REGISTERED));
   }
 
   static async login(req: Request, res: Response): Promise<void> {
@@ -35,7 +42,7 @@ class AuthControllers {
     });
     const doesPasswordMatch = await existingUser?.comparePassword(password);
     if (!existingUser?._id || !doesPasswordMatch) {
-      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid Credentials");
+      throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_CREDENTIALS);
     }
 
     const ipAddress = req.ip;
@@ -61,7 +68,7 @@ class AuthControllers {
         new ApiResponse(
           StatusCodes.OK,
           { access_token: accessToken, refresh_token: refreshToken },
-          "Login successful"
+          USER_LOGIN
         )
       );
   }
@@ -86,7 +93,7 @@ class AuthControllers {
     );
 
     if (!session) {
-      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid refresh token");
+      throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_REFRESH_TOKEN);
     }
     const accessToken = session.generateAccessToken();
 
@@ -100,7 +107,7 @@ class AuthControllers {
 
   static async logout(req: Request, res: Response): Promise<void> {
     if (!req.auth) {
-      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+      throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_ACCESS_TOKEN);
     }
     const { sub, sid } = req.auth;
 
@@ -112,7 +119,7 @@ class AuthControllers {
     });
 
     if (!session) {
-      throw new ApiError(StatusCodes.UNAUTHORIZED, "Session not found");
+      throw new ApiError(StatusCodes.UNAUTHORIZED, SESSION_NOT_FOUND);
     }
 
     session.revoked_at = new Date();
@@ -120,7 +127,7 @@ class AuthControllers {
 
     res
       .status(StatusCodes.OK)
-      .json(new ApiResponse(StatusCodes.OK, {}, "Logged out successfully"));
+      .json(new ApiResponse(StatusCodes.OK, {}, USER_LOGGED_OUT));
   }
 }
 

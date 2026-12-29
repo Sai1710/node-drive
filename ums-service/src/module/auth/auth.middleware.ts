@@ -6,6 +6,7 @@ import { StatusCodes } from "http-status-codes";
 import sessionModel from "../../database/model/session.model";
 import { JWT_PUBLIC_KEY } from "../../config/env.configuration";
 import { ZodObject } from "zod";
+import { INVALID_ACCESS_TOKEN } from "../../constants/response";
 
 export const validateToken = async (
   req: Request,
@@ -16,7 +17,7 @@ export const validateToken = async (
   try {
     const accessToken = req.headers["authorization"]?.replace("Bearer ", "");
     if (!accessToken) {
-      throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+      throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_ACCESS_TOKEN);
     }
 
     decodedToken = jwt.verify(accessToken, JWT_PUBLIC_KEY, {
@@ -25,11 +26,11 @@ export const validateToken = async (
       audience: "drive-api",
     }) as JwtPayload;
   } catch (error) {
-    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+    throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_ACCESS_TOKEN);
   }
 
   if (!decodedToken.sid) {
-    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+    throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_ACCESS_TOKEN);
   }
 
   const { sid } = decodedToken;
@@ -41,7 +42,7 @@ export const validateToken = async (
   });
 
   if (!session) {
-    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid access token");
+    throw new ApiError(StatusCodes.UNAUTHORIZED, INVALID_ACCESS_TOKEN);
   }
 
   req.auth = {
